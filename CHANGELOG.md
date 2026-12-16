@@ -7,3 +7,4 @@ One line per archived OpenSpec change, appended by the factory's `changelog` sta
 - 2026-09-04 `reverse-greeting-history-display` — The greeting history is printed oldest-first, so the most recent entry — the one the user just cares about most — ends up buried at the bottom of the block.
 - 2026-09-08 `add-greeting-stats` — Users who have been saving greetings to `greetings.txt` have no way to see a summary of what has accumulated there without opening the file themselves.
 - 2026-09-08 `add-greeting-timestamp` — Saved greetings in `greetings.txt` currently carry no record of when they were saved, so the history is just a list of messages with no sense of when each one happened.
+- 2026-12-16 `add-last-flag` — Users who only want to recall the last greeting they saved must currently run the full interactive flow (greeting, history, save prompt). (#63)
