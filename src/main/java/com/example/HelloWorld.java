@@ -27,7 +27,19 @@ public class HelloWorld {
             GreetingStats.run(System.out, GREETINGS_FILE);
             return;
         }
+        if (List.of(args).contains("--clear")) {
+            clear(System.out, GREETINGS_FILE);
+            return;
+        }
         run(greetingFor(args), System.in, System.out, GREETINGS_FILE);
+    }
+
+    static void clear(PrintStream out, Path file) throws IOException {
+        int removed = readHistory(file).size();
+        if (Files.exists(file)) {
+            Files.writeString(file, "");
+        }
+        out.println("Removed " + removed + (removed == 1 ? " greeting." : " greetings."));
     }
 
     static String greetingFor(String[] args) {

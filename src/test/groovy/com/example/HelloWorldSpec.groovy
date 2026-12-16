@@ -29,6 +29,34 @@ class HelloWorldSpec extends Specification {
         System.setOut(System.out)
     }
 
+    def "should clear saved greetings with --clear without reading input or greeting"() {
+        given:
+        def file = Path.of("greetings.txt")
+        def backup = Files.exists(file) ? Files.readAllBytes(file) : null
+        Files.writeString(file, "2026-01-01 10:00 Hello, World!\nlegacy\n")
+        def originalOut = System.out
+        def originalIn = System.in
+        def output = new ByteArrayOutputStream()
+        System.setOut(new PrintStream(output))
+        System.setIn(new ByteArrayInputStream(new byte[0]))
+
+        when:
+        HelloWorld.main(["--clear"] as String[])
+
+        then:
+        output.toString().trim() == "Removed 2 greetings."
+        Files.readString(file) == ""
+
+        cleanup:
+        System.setOut(originalOut)
+        System.setIn(originalIn)
+        if (backup != null) {
+            Files.write(file, backup)
+        } else {
+            Files.deleteIfExists(file)
+        }
+    }
+
     def "should ask whether to save the greeting to a file"() {
         given:
         def input = new ByteArrayInputStream("no\n".bytes)
