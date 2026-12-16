@@ -27,6 +27,10 @@ public class HelloWorld {
             GreetingStats.run(System.out, GREETINGS_FILE);
             return;
         }
+        if (List.of(args).contains("--last")) {
+            printLast(System.out, GREETINGS_FILE);
+            return;
+        }
         run(greetingFor(args), System.in, System.out, GREETINGS_FILE);
     }
 
@@ -64,6 +68,17 @@ public class HelloWorld {
         if (isAffirmative(answer)) {
             appendGreeting(greeting, outputFile, clock);
         }
+    }
+
+    static void printLast(PrintStream out, Path file) throws IOException {
+        List<String> history = readHistory(file);
+        for (int i = history.size() - 1; i >= 0; i--) {
+            if (!history.get(i).isBlank()) {
+                out.println(history.get(i));
+                return;
+            }
+        }
+        out.println("No greeting has been saved yet.");
     }
 
     static List<String> readHistory(Path file) throws IOException {
