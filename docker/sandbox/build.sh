@@ -22,7 +22,7 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 project_dir="$(cd "$here/../.." && pwd)"
 
-tag="gf-tests-sandbox:1"
+tag="gf-tests-sandbox:2"
 verify=1
 for arg in "$@"; do
     case "$arg" in

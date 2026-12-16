@@ -27,6 +27,19 @@ Rules:
 - Do not touch the Gradle wrapper or `.gnomish/`.
 - Do not commit — the factory commits your work itself.
 
+## When the change leaves a real choice open
+
+Sometimes the change does not settle something you must decide: two readings of a requirement,
+or two designs with a visible difference for the user. Do not guess, and do not quietly pick
+one. End the round with a decision request instead: a short question and at least two concrete
+options, each one a complete answer that could be implemented as written (not "other" or "ask
+me"). An arbiter decides it under this stage's rules, or a human does, and your next round is
+briefed with the decision.
+
+Ask only about choices that change behaviour or files. Naming, formatting and other choices the
+code base already answers by example are yours to make. Read the spec deltas and `design.md`
+first — a choice they already make is not a question.
+
 Keep your output small. There is no hard ceiling — the factory drains the
 round's stdout while it runs — but every printed byte is context and money. So:
 pipe long command output through `tail -30`, never `git show`/`git log -p` a

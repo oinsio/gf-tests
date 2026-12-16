@@ -1,0 +1,26 @@
+purpose: record the change this task archived as one line of CHANGELOG.md, deterministically, with no agent
+inputs:
+  - kind: source
+  - kind: internal
+    producerOutputId: archived-change
+outputs:
+  - id: changelog-entry
+# A command stage: the factory runs this with `sh -c` over the task working copy, in the box,
+# with no model and no agent. The script lives in .gnomish/, so it runs from the law directory —
+# the read-only copy of the task's base — and never from the gnome's working copy. It always
+# exits 0 (see the script): a retry could not do better, and a missing changelog line is no
+# reason to stop the task.
+executor:
+  type: command
+  command: sh "$GNOMISH_LAW_DIR/commands/changelog.sh"
+  settings:
+    roundTimeout: 60s
+# The loader requires an instructions file on every stage, a command stage included, though
+# nobody reads it there.
+instructions: stages/changelog/instructions.md
+verify:
+  # Nothing to verify: the command never fails and the line it writes is the deliver stage's
+  # reviewer's to read. The project still gives every stage a check, so this is a stub.
+  - type: command
+    command: sh "$GNOMISH_LAW_DIR/checks/always-pass.sh"
+advancement: auto

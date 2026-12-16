@@ -42,18 +42,19 @@ verify:
     command: ./gradlew test --console=plain
   - type: judge
     criteriaFile: stages/archive/acceptance.md
-    model: sonnet
-    settings:
-      maxTurns: 10
-      disallowedTools:
-        - Bash
-        - Agent
-        - ScheduleWakeup
-        - SendMessage
-        - ToolSearch
-        - Edit
-        - Write
-        - WebFetch
-        - WebSearch
-    votes: 1
+    executor:
+      type: agent-cli
+      model: sonnet
+      settings:
+        maxTurns: 10
+        disallowedTools:
+          - Bash
+          - Agent
+          - ScheduleWakeup
+          - SendMessage
+          - ToolSearch
+          - Edit
+          - Write
+          - WebFetch
+          - WebSearch
 advancement: auto

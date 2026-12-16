@@ -40,62 +40,78 @@ Prints `Hello, World!`.
 - Appends confirmed greetings to `greetings.txt`, preserving prior entries.
 - `HelloWorld#greet(name)` builds a personalized greeting message.
 
+## Factory setup
+
+The factory runs from `gnomish.jar`, built from gnomish-factory's `main`
+(`./gradlew :bootstrap:bootJar`, then copy `bootstrap/build/libs/bootstrap-0.0.0-dev.jar` here as
+`gnomish.jar`). `./gnomish` wraps it and adds `--dir=<this clone>`. Everything the factory keeps
+on this machine lives in its home, `~/.gnomish`; nothing of it is passed on the command line.
+
+1. The clone must be on git's reftable ref backend, and registered once:
+
+   ```bash
+   git refs migrate --ref-format=reftable      # in place; needs a clone with no worktrees
+   java -jar gnomish.jar project add gf-tests --dir="$PWD"
+   ```
+
+2. The sandbox boundary — binding, image, egress allowlist, env passthrough — is read from
+   `~/.gnomish/projects/gf-tests/project.yaml` and nowhere else; the command line refuses those
+   keys. Append the template:
+
+   ```bash
+   sed -n '/^factory:/,$p' docker/sandbox/project.yaml.example >> ~/.gnomish/projects/gf-tests/project.yaml
+   ```
+
+3. Secrets are files named exactly like the secret, mode 600, in
+   `~/.gnomish/projects/gf-tests/secrets/`:
+
+   | File                      | Needed for                                                                 |
+   |---------------------------|----------------------------------------------------------------------------|
+   | `GNOMISH_GITHUB_TOKEN`    | the tracker: issue read/write + label write (the factory reads it itself)  |
+   | `GH_TOKEN`                | `gh` in the `deliver` stage; optional, `./gnomish` falls back to the tracker token |
+   | `CLAUDE_CODE_OAUTH_TOKEN` | the agent CLI inside the box, which has no login (`claude setup-token`)    |
+
+   ```bash
+   install -m 600 /dev/null ~/.gnomish/projects/gf-tests/secrets/GNOMISH_GITHUB_TOKEN
+   # paste the token in — the whole file is the value, no KEY= prefix, no quotes
+   ```
+
+4. Build the sandbox image (again after a Gradle wrapper bump or a pinned tool version change):
+
+   ```bash
+   ./docker/sandbox/build.sh
+   ```
+
+5. Check everything at once — `doctor` changes nothing and names the fix for each `fail`:
+
+   ```bash
+   ./gnomish doctor
+   ```
+
+The log is `~/.gnomish/projects/gf-tests/logs/default.log`.
+
 ## Sandbox
 
-The gnomes run in Docker, not on this machine: `./gnomish` binds the factory's `container`
-adapter, so every agent round, judge vote and command check executes in an ephemeral box
-built from [`docker/sandbox/`](docker/sandbox/README.md). Build the image once before the
-first run, and again after changing the Gradle wrapper version or a pinned
-tool version:
+The gnomes run in Docker, not on this machine: `factory.bindings.default: container` in the
+project file puts every agent round, judge vote, command check and command stage in an ephemeral
+box built from [`docker/sandbox/`](docker/sandbox/README.md), `FROM` the factory's sandbox base
+image `ghcr.io/oinsio/gnomish-sandbox-base`. The base carries the image contract (the `gnome`
+user, the root-owned control surfaces, the guard's proxy, git at the factory's floor); this
+project's Dockerfile adds JDK 25, Node, the agent and OpenSpec CLIs, `gh`, and the Gradle
+distribution the wrapper asks for.
 
-```bash
-./docker/sandbox/build.sh
-```
+Egress is default-deny through the factory's guard. The allowlist (`factory.egress.sandbox`) is
+`api.anthropic.com`, `api.github.com`, `github.com`, `repo.maven.apache.org`.
+`services.gradle.org` is deliberately absent — the image bakes the distribution.
 
-The box is not your machine. It has no `~/.claude` and no keychain, so the agent CLI
-authenticates from `CLAUDE_CODE_OAUTH_TOKEN` alone — mint one with `claude setup-token` and
-drop it into the secrets file in the table above. It has no `origin` remote either: pushing
-the task branch stays the factory's job, host-side.
-
-Egress is default-deny through the factory's guard. The allowlist `./gnomish` passes is
-`api.anthropic.com` (the model provider), `api.github.com` and `github.com` (the tracker and
-`gh`), `repo.maven.apache.org` (`mavenCentral()`). `services.gradle.org` is deliberately
-absent — the image bakes the distribution the wrapper asks for. Denials are logged against
-the round and never gate it; one naming a host you do not recognise is worth reading the
-round trace over.
-
-To run the gnomes on this host instead — with your privileges, your files, and no egress
-control — pass `--factory.bindings.default=host` explicitly.
-
-## Factory credentials
-
-The factory reads its GitHub token through its file indirection: for a secret `N` it takes
-`N_FILE` as a path and reads the value out of that file, so the token never sits in an
-environment table. `./gnomish` points those variables at local files — kept outside the clone
-(a token in the tree is one you can commit) and per project, keyed by the clone's
-directory name the same way the factory keys `~/.gnomish/worktrees/<project>`:
-
-```bash
-mkdir -p ~/.gnomish/secrets/gf-tests
-install -m 600 /dev/null ~/.gnomish/secrets/gf-tests/github-token
-# paste the token into the file — the whole file is the value, no KEY= prefix, no quotes
-```
-
-| File                                               | Secret                         | Needed for                                                 |
-|----------------------------------------------------|--------------------------------|------------------------------------------------------------|
-| `~/.gnomish/secrets/gf-tests/github-token`         | `GNOMISH_GITHUB_TOKEN`         | the tracker: issue read/write + label write                |
-| `~/.gnomish/secrets/gf-tests/github-actions-token` | `GNOMISH_GITHUB_ACTIONS_TOKEN` | a stage's GitHub Actions check (`actions: read`); optional |
-| `~/.gnomish/secrets/gf-tests/github-pr-token`      | `GH_TOKEN`                     | the `deliver` stage: `gh pr create`/`gh pr edit`           |
-| `~/.gnomish/secrets/gf-tests/claude-oauth-token`   | `CLAUDE_CODE_OAUTH_TOKEN`      | the agent CLI inside the box — there is no login there     |
-
-The wrapper only points at a file that exists, so exporting `GNOMISH_GITHUB_TOKEN` in the
-shell still works. `GNOMISH_SECRETS_DIR` moves the directory, `GNOMISH_GITHUB_TOKEN_FILE`
-names one file directly. A referenced-but-unreadable file resolves the secret as absent and
-never falls back to the plain variable — the provider is deliberately fail-closed.
+**`--mode=in-place` ignores the binding.** An in-place run executes every process on this host,
+as you, with no egress control, whatever the project file says; only git mode uses the sandbox
+(`gnomish-errors/04-in-place-ignores-container-binding.md`). It also reads `.gnomish/` from the
+working tree, so delete any `.DS_Store` there first (`gnomish-errors/03-ds-store-breaks-the-law-tree.md`).
 
 ## Pipeline
 
-`.gnomish/pipeline.yaml` runs four stages per task; each one's manifest, instructions and
+`.gnomish/pipeline.yaml` runs five stages per task; each one's manifest, instructions and
 acceptance criteria live in `.gnomish/stages/<stage>/`:
 
 | Stage       | What it hands to the next one                                       |
@@ -103,7 +119,21 @@ acceptance criteria live in `.gnomish/stages/<stage>/`:
 | `specify`   | one validated OpenSpec change under `openspec/changes/`             |
 | `implement` | the code and Spock specs it calls for, with `./gradlew test` green  |
 | `archive`   | that change archived, its spec deltas folded into `openspec/specs/` |
+| `changelog` | one line in `CHANGELOG.md` for the archived change — a `command` stage, no agent |
 | `deliver`   | the pull request for the task branch, open against `main`           |
+
+`implement` has an arbiter. When its gnome meets a choice the change leaves open, it ends the
+round with a question and concrete options instead of guessing; a `sonnet` arbiter picks one under
+the named rules in `.gnomish/stages/implement/decision-rules.md`, and the gnome's next round is
+briefed with the decision. A question no rule settles parks the task for you, with the arbiter's
+analysis. At most three consults per stage (`maxDecisions`).
+
+`changelog` runs no agent and no model: its executor is of type `command`, and the factory runs
+`.gnomish/commands/changelog.sh` from the law directory (`$GNOMISH_LAW_DIR`, the read-only copy of
+`.gnomish/` at the task's base). The script appends a line for every archived change the file does
+not name yet and always exits 0 — a retry could not do better, so a problem is a warning, never a
+stopped task. Its one check, `.gnomish/checks/always-pass.sh`, is a stub: the factory accepts a
+stage with no checks, this project keeps one on every stage.
 
 `deliver` writes no project files. It reads the branch, the repo from
 `tracker.github.repo` and the issue number from `.gnomish-task/task.json`, then opens the
@@ -134,7 +164,7 @@ Starts three things at once and stops them all on Ctrl-C:
 
 - the dashboard renderer in the background — `logs/dashboard.html`, re-rendered every
   10 s, opened in a browser once;
-- a follower on the factory log, `~/.gnomish/logs/gf-tests/gnomish.log`, streamed into the
+- a follower on the factory log, `~/.gnomish/projects/gf-tests/logs/default.log`, streamed into the
   same terminal. The daemon's own console carries only `WARN` and above, so this is where
   the INFO narrative of a healthy run comes from; those two levels are filtered out of the
   follower to keep them from appearing twice;
@@ -165,16 +195,13 @@ The pieces are still available separately:
 ```bash
 ./gnomish serve --slots=1
 ./gnomish dashboard --watch --out=logs/dashboard.html
-tail -F ~/.gnomish/logs/gf-tests/gnomish.log
+tail -F ~/.gnomish/projects/gf-tests/logs/default.log
 ```
 
-Everything a running factory owns outside the clone is keyed by this clone's name, the way
-`~/.gnomish/secrets/gf-tests` is: the log at `~/.gnomish/logs/gf-tests/gnomish.log`, and the
-daemon's own state — `snapshot.json` plus the daily ledgers — under
-`~/.gnomish/serve/gf-tests/`, via `--factory.instance-name`. Both default to one location per
-host, so two factories started from two clones would otherwise overwrite each other's
-snapshot (both dashboards then show whichever daemon wrote last) and interleave their logs
-and ledgers. Passing your own `GNOMISH_LOG_DIR` or `--factory.instance-name` overrides it.
+Everything a running factory owns outside the clone lives under
+`~/.gnomish/projects/gf-tests/`: the log at `logs/<instance>.log`, and the daemon's own state —
+`snapshot.json` plus the daily ledgers — under `serve/<instance>/`. The instance is `default`
+unless you pass `--factory.instance-name`; two daemons of one project need two names.
 
 The instance name is also the first half of the id in the gnome's claim comments on the
 tracker — `gf-tests-a1b2c3`, where the suffix is minted fresh on every start.
