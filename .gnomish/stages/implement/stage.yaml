@@ -26,6 +26,32 @@ executor:
       - WebFetch
       - WebSearch
 instructions: stages/implement/instructions.md
+# The arbiter: when the gnome ends a round with a decision request (a question and at least two
+# options), this executor picks one option under decision-rules.md instead of parking the task for
+# a human. It declines when no rule settles the question, and the task then parks as before.
+# Haiku on purpose: the job is matching a question against a short list of named rules.
+# disallowedTools is explicit, as on every judge here: the factory renders a read-only role as
+# --allowedTools Read,Grep,Glob plus --permission-mode dontAsk and adds no hard deny of its own,
+# and --allowedTools only pre-approves tools, it does not remove the others.
+decisions:
+  executor:
+    type: agent-cli
+    model: haiku
+    settings:
+      maxTurns: 10
+      roundTimeout: 300s
+      disallowedTools:
+        - Bash
+        - Agent
+        - ScheduleWakeup
+        - SendMessage
+        - ToolSearch
+        - Edit
+        - Write
+        - WebFetch
+        - WebSearch
+  rulesFile: stages/implement/decision-rules.md
+  maxDecisions: 3
 verify:
   - type: command
     command: ./gradlew test --console=plain

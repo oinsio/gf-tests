@@ -121,6 +121,12 @@ acceptance criteria live in `.gnomish/stages/<stage>/`:
 | `archive`   | that change archived, its spec deltas folded into `openspec/specs/` — a `command` stage: `openspec archive` run by the factory, no agent |
 | `deliver`   | the pull request for the task branch, open against `main`           |
 
+`implement` has an arbiter. When its gnome meets a choice the change leaves open, it ends the
+round with a question and concrete options instead of guessing; a `haiku` arbiter picks one under
+the named rules in `.gnomish/stages/implement/decision-rules.md`, and the gnome's next round is
+briefed with the decision. A question no rule settles parks the task for you, with the arbiter's
+analysis. At most three consults per stage (`maxDecisions`).
+
 `deliver` writes no project files. It reads the branch, the repo from
 `tracker.github.repo` and the issue number from `.gnomish-task/task.json`, then opens the
 pull request — or edits the one already there, so a retry never opens a second. The body it
