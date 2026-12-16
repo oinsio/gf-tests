@@ -41,8 +41,9 @@ Thumbs.db
 GNOMISH-FINDINGS.md
 gnomish-errors/
 
-# The deliver stage leaves the published pull request body here for its judge to read;
-# it is a review artifact of one task branch, never part of the project.
-pr-body.md
+# pr-body.md is NOT ignored: the deliver stage writes the published pull request body there, and
+# its checks and judge run in a fresh box made from the attempt commit, so the file must be
+# committed to be seen. The cleanup stage removes it from the task branch before review ends
+# (see .gnomish/cleanup-paths).
 
 greetings.txt

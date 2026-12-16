@@ -1,0 +1,10 @@
+# Files that stages of this pipeline leave on the task branch only to do their own work, and that
+# must not reach main when the pull request is merged. One path per line, relative to the
+# repository root; blank lines and lines starting with # are ignored. The cleanup stage deletes
+# each one that exists, and its check fails while any of them is still there.
+#
+# The factory's own files under .gnomish-task/ are not listed: the factory removes them itself
+# in its "gnomish: cleanup" commit when the task completes.
+
+# Written by the deliver stage: the published pull request body, kept for its checks and judge.
+pr-body.md
