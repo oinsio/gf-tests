@@ -37,6 +37,23 @@ Rules:
 - Do not implement anything. Do not commit — the factory commits your work
   itself.
 
+## When the task leaves a real choice open
+
+The task sometimes leaves open something the specification must settle: how the new behaviour
+looks in a situation the task does not cover, or two readings of its words that would give the
+user a different result. Do not guess, do not quietly pick one, and do not push it on to the
+implementer by writing "either is acceptable" into the change: a specification that leaves an
+observable behaviour open is not finished. End the round with a decision request instead: a short
+question and at least two concrete options, each one a complete answer you could write into the
+spec as it stands (not "other" or "ask me"). An arbiter decides it under this stage's rules, or a
+human does, and your next round is briefed with the decision. Write the decision into the spec
+deltas, and record the question and the choice in `design.md` under Decisions.
+
+When the task text itself says that a point is open, undecided or for the specification to settle,
+that point is always such a question. Otherwise ask only about choices a user of the application
+could observe; wording of the documents, file layout and the order of tasks are yours to make.
+Read `openspec/specs/` first: a choice the existing requirements already make is not a question.
+
 Keep your output small. There is no hard ceiling — the factory drains the
 round's stdout while it runs — but every printed byte is context and money. So:
 pipe long command output through `tail -30`, read the specific lines you need

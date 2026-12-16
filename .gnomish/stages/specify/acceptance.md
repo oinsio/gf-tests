@@ -13,6 +13,12 @@ spec delta — but only when the task genuinely changes no behaviour.
   implementer can follow, each task independently verifiable and naming the
   Spock spec that proves it.
 - The change is scoped to the task and nothing beyond it.
+- The specs settle every behaviour a user could observe. A requirement that
+  leaves an observable behaviour to the implementer ("either is acceptable",
+  "implementation choice", "MAY ... this requirement does not decide it") fails
+  this criterion: such a point is a question for the stage's arbiter, not a
+  hand-off. When the task text says a point is open, the spec must settle it,
+  and `design.md` must record the decision under Decisions.
 - This stage wrote specifications only: the diff touches `openspec/` and
   nothing else — no `src/`, no build files.
 
