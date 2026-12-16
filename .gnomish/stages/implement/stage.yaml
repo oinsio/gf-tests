@@ -36,18 +36,19 @@ verify:
       exit 1; fi
   - type: judge
     criteriaFile: stages/implement/acceptance.md
-    model: sonnet
-    settings:
-      maxTurns: 10
-      disallowedTools:
-        - Bash
-        - Agent
-        - ScheduleWakeup
-        - SendMessage
-        - ToolSearch
-        - Edit
-        - Write
-        - WebFetch
-        - WebSearch
-    votes: 1
+    executor:
+      type: agent-cli
+      model: sonnet
+      settings:
+        maxTurns: 10
+        disallowedTools:
+          - Bash
+          - Agent
+          - ScheduleWakeup
+          - SendMessage
+          - ToolSearch
+          - Edit
+          - Write
+          - WebFetch
+          - WebSearch
 advancement: auto

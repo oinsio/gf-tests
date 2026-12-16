@@ -1,0 +1,31 @@
+# Template of this project's file in the Gnomish Factory home:
+#   ~/.gnomish/projects/gf-tests/project.yaml   (mode 600, outside the clone)
+#
+# The template holds only the factory: section — `gnomish project add` writes clones: itself.
+#   java -jar gnomish.jar project add gf-tests --dir="$PWD"
+#   sed -n '/^factory:/,$p' docker/sandbox/project.yaml.example >> ~/.gnomish/projects/gf-tests/project.yaml
+#   ./gnomish project show gf-tests        # every setting with its origin
+#
+# The sandbox-boundary keys (factory.bindings.*, factory.sandbox.image, factory.egress.sandbox,
+# factory.sandbox.env-passthrough) are read from that file and nowhere else — not from the
+# command line, not from the environment (gnomish-factory docs/adr/0011).
+factory:
+  bindings:
+    # Every gnome process — agent rounds, judge votes, command checks, command stages — runs
+    # in an ephemeral box built from docker/sandbox/. `host` runs them on this machine instead.
+    default: container
+  sandbox:
+    # Built by docker/sandbox/build.sh, FROM ghcr.io/oinsio/gnomish-sandbox-base.
+    image: gf-tests-sandbox:2
+    env-passthrough:
+      # `gh` in the deliver stage (its round and its command checks). ./gnomish exports it
+      # from secrets/GH_TOKEN, or reuses the tracker token without one.
+      - GH_TOKEN
+  egress:
+    # What a box may reach; default-deny otherwise. services.gradle.org is deliberately
+    # absent: the image bakes the distribution the wrapper asks for.
+    sandbox:
+      - api.anthropic.com       # the agent CLI's model provider
+      - api.github.com          # the tracker, and `gh` in the deliver stage
+      - github.com              # `gh`'s own web endpoints
+      - repo.maven.apache.org   # mavenCentral() in build.gradle

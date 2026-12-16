@@ -33,18 +33,19 @@ verify:
     command: openspec validate --changes --strict --no-interactive
   - type: judge
     criteriaFile: stages/specify/acceptance.md
-    model: sonnet
-    settings:
-      maxTurns: 10
-      disallowedTools:
-        - Bash
-        - Agent
-        - ScheduleWakeup
-        - SendMessage
-        - ToolSearch
-        - Edit
-        - Write
-        - WebFetch
-        - WebSearch
-    votes: 1
+    executor:
+      type: agent-cli
+      model: sonnet
+      settings:
+        maxTurns: 10
+        disallowedTools:
+          - Bash
+          - Agent
+          - ScheduleWakeup
+          - SendMessage
+          - ToolSearch
+          - Edit
+          - Write
+          - WebFetch
+          - WebSearch
 advancement: auto

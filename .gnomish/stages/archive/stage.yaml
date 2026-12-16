@@ -7,26 +7,29 @@ inputs:
     producerOutputId: implementation-diff
 outputs:
   - id: archived-change
+# A deterministic stage: no model and no agent process. The factory runs this command with
+# `sh -c` over the task working copy (in the sandbox box); exit 0 completes the round, any
+# other exit is a quality failure fed back to the next attempt, 126/127 is infrastructure.
 executor:
-  type: agent-cli
-  model: sonnet
+  type: command
+  # Idempotent on purpose: a retry of the stage finds the change already archived by the
+  # attempt before it, and must not fail for that. Whether anything was archived at all is
+  # the verify checks' business, not this command's.
+  command: >-
+    set -e;
+    echo "archive stage: running as $(id -un) in $(pwd)";
+    archived=0;
+    for dir in openspec/changes/*/; do
+      name=$(basename "$dir");
+      [ "$name" = archive ] && continue;
+      echo "archiving OpenSpec change $name";
+      openspec archive "$name" --yes;
+      archived=$((archived + 1));
+    done;
+    echo "archive stage: $archived change(s) archived"
   settings:
-    maxTurns: 12
     roundTimeout: 600s
-    allowedTools:
-      - Read
-      - Glob
-      - Grep
-      - Edit
-      - Write
-      - Bash
-    disallowedTools:
-      - Agent
-      - ScheduleWakeup
-      - SendMessage
-      - ToolSearch
-      - WebFetch
-      - WebSearch
+# Required by the loader even for a command stage; nobody reads it.
 instructions: stages/archive/instructions.md
 verify:
   - type: command
@@ -42,18 +45,19 @@ verify:
     command: ./gradlew test --console=plain
   - type: judge
     criteriaFile: stages/archive/acceptance.md
-    model: sonnet
-    settings:
-      maxTurns: 10
-      disallowedTools:
-        - Bash
-        - Agent
-        - ScheduleWakeup
-        - SendMessage
-        - ToolSearch
-        - Edit
-        - Write
-        - WebFetch
-        - WebSearch
-    votes: 1
+    executor:
+      type: agent-cli
+      model: sonnet
+      settings:
+        maxTurns: 10
+        disallowedTools:
+          - Bash
+          - Agent
+          - ScheduleWakeup
+          - SendMessage
+          - ToolSearch
+          - Edit
+          - Write
+          - WebFetch
+          - WebSearch
 advancement: auto
