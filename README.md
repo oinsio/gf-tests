@@ -123,11 +123,14 @@ acceptance criteria live in `.gnomish/stages/<stage>/`:
 | `deliver`   | the pull request for the task branch, open against `main`           |
 | `cleanup`   | the task branch without the working files listed in `.gnomish/cleanup-paths` — a `command` stage, no agent |
 
-`implement` has an arbiter. When its gnome meets a choice the change leaves open, it ends the
-round with a question and concrete options instead of guessing; a `sonnet` arbiter picks one under
-the named rules in `.gnomish/stages/implement/decision-rules.md`, and the gnome's next round is
-briefed with the decision. A question no rule settles parks the task for you, with the arbiter's
-analysis. At most three consults per stage (`maxDecisions`).
+`specify` and `implement` have an arbiter. When a gnome meets a choice its input leaves open, it
+ends the round with a question and concrete options instead of guessing; a `sonnet` arbiter picks
+one under the stage's named rules, and the gnome's next round is briefed with the decision. In
+`specify` the question is what the new behaviour is where the task leaves it open
+(`.gnomish/stages/specify/decision-rules.md`), and its judge fails a spec that hands such a point
+on to the implementer; in `implement` it is a fork the change itself leaves open
+(`.gnomish/stages/implement/decision-rules.md`). A question no rule settles parks the task for
+you, with the arbiter's analysis. At most three consults per stage (`maxDecisions`).
 
 `changelog` runs no agent and no model: its executor is of type `command`, and the factory runs
 `.gnomish/commands/changelog.sh` from the law directory (`$GNOMISH_LAW_DIR`, the read-only copy of

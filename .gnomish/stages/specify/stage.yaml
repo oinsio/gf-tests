@@ -24,6 +24,28 @@ executor:
       - WebFetch
       - WebSearch
 instructions: stages/specify/instructions.md
+# The arbiter decides the forks the task leaves open (see "When the task leaves a real choice
+# open" in the instructions). Sonnet, like the judge: an arbiter that is weaker than the reviewer
+# of the result would be the weakest link.
+decisions:
+  executor:
+    type: agent-cli
+    model: sonnet
+    settings:
+      maxTurns: 10
+      roundTimeout: 300s
+      disallowedTools:
+        - Bash
+        - Agent
+        - ScheduleWakeup
+        - SendMessage
+        - ToolSearch
+        - Edit
+        - Write
+        - WebFetch
+        - WebSearch
+  rulesFile: stages/specify/decision-rules.md
+  maxDecisions: 3
 verify:
   - type: command
     command: >-
