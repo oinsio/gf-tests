@@ -111,7 +111,7 @@ working tree, so delete any `.DS_Store` there first (`gnomish-errors/03-ds-store
 
 ## Pipeline
 
-`.gnomish/pipeline.yaml` runs five stages per task; each one's manifest, instructions and
+`.gnomish/pipeline.yaml` runs six stages per task; each one's manifest, instructions and
 acceptance criteria live in `.gnomish/stages/<stage>/`:
 
 | Stage       | What it hands to the next one                                       |
@@ -121,6 +121,7 @@ acceptance criteria live in `.gnomish/stages/<stage>/`:
 | `archive`   | that change archived, its spec deltas folded into `openspec/specs/` |
 | `changelog` | one line in `CHANGELOG.md` for the archived change — a `command` stage, no agent |
 | `deliver`   | the pull request for the task branch, open against `main`           |
+| `cleanup`   | the task branch without the working files listed in `.gnomish/cleanup-paths` — a `command` stage, no agent |
 
 `implement` has an arbiter. When its gnome meets a choice the change leaves open, it ends the
 round with a question and concrete options instead of guessing; a `sonnet` arbiter picks one under
@@ -138,21 +139,31 @@ stage with no checks, this project keeps one on every stage.
 `deliver` writes no project files. It reads the branch, the repo from
 `tracker.github.repo` and the issue number from `.gnomish-task/task.json`, then opens the
 pull request — or edits the one already there, so a retry never opens a second. The body it
-publishes is also left in `pr-body.md` (git-ignored): that file is what the stage's judge
-reads, and a command check fails the stage unless it matches what GitHub actually shows. The
+publishes is also left in `pr-body.md`: that file is what the stage's judge reads, and a
+command check fails the stage unless it matches what GitHub actually shows. The file is
+committed, not git-ignored, because checks and judges run in a fresh box made from the attempt
+commit and see nothing else; `cleanup` removes it again. The
 body references the task with `Refs #N`, never `Closes` — closing the issue stays yours.
 
 Both the gnome's round and that stage's checks call `gh`, which reads `GH_TOKEN`. The tracker's
 own `GNOMISH_GITHUB_TOKEN` cannot serve: the factory declares it a credential, so it is scrubbed
 from every child environment and refused in the passthrough allowlist. `./gnomish` therefore
-exports `GH_TOKEN` from `github-pr-token`, falling back to `github-token`, and passes the name
-through with `--factory.sandbox.env-passthrough=GH_TOKEN`. On that fallback the gnome holds a
-token with the tracker's rights — it can write issues and labels as you; a fine-grained token
-scoped to Contents + Pull requests in `github-pr-token` keeps it to what the stage needs.
+exports `GH_TOKEN` from the project's `secrets/GH_TOKEN`, falling back to
+`secrets/GNOMISH_GITHUB_TOKEN`, and the project file passes the name into the box with
+`factory.sandbox.env-passthrough: [GH_TOKEN]`. On that fallback the gnome holds a token with the
+tracker's rights — it can write issues and labels as you. The tracker token itself needs
+Issues: write (and Pull requests: write); without it the factory cannot claim a task.
 
-Pipeline law freezes at the base of a task's branch, so `deliver` applies to tasks branched
-after this change reaches `main` — anything already in flight finishes on the three-stage
-pipeline it started with.
+`cleanup` runs after `deliver` and, like `changelog`, has no agent: the factory runs
+`.gnomish/commands/cleanup.sh`, which deletes every path `.gnomish/cleanup-paths` lists — the
+files earlier stages need only for their own work. The factory pushes the commit to the same
+branch, so the open pull request loses them at once, and merging it brings none of them into
+`main`. Its check, `.gnomish/checks/cleanup-done.sh`, is a real one: it fails while a listed file
+is still on the branch. The factory's own `.gnomish-task/` files are not on the list — the factory
+removes them itself in its `gnomish: cleanup` commit when the task completes.
+
+Pipeline law freezes at the base of a task's branch, so a law change applies to tasks branched
+after it reaches `main` — anything already in flight finishes on the pipeline it started with.
 
 ## Run the factory
 

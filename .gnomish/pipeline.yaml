@@ -4,3 +4,4 @@ stages:
   - archive
   - changelog
   - deliver
+  - cleanup

@@ -1,0 +1,29 @@
+purpose: remove from the task branch the working files earlier stages needed only for their own work, so that merging the pull request brings none of them into main
+inputs:
+  - kind: source
+  - kind: internal
+    producerOutputId: pull-request
+outputs:
+  - id: clean-branch
+# A command stage, like changelog: the factory runs this with `sh -c` over the task working copy,
+# in the box, with no model and no agent. It comes after deliver because the deliver stage's
+# checks and judge read pr-body.md from the attempt commit; the factory pushes this stage's
+# commit to the same branch, so the open pull request loses the files right away.
+#
+# The list of files is .gnomish/cleanup-paths. The factory's own .gnomish-task/ files are not on
+# it: the factory removes them itself when the task completes.
+executor:
+  type: command
+  command: sh "$GNOMISH_LAW_DIR/commands/cleanup.sh"
+  settings:
+    roundTimeout: 60s
+# The loader requires an instructions file on every stage, a command stage included, though
+# nobody reads it there.
+instructions: stages/cleanup/instructions.md
+verify:
+  # A real check, not a stub: it runs in a fresh box made from the attempt commit and fails while
+  # any listed file is still on the branch. A retry of a command cannot do better, but a branch
+  # that still carries working files should stop before review rather than pass.
+  - type: command
+    command: sh "$GNOMISH_LAW_DIR/checks/cleanup-done.sh"
+advancement: auto
