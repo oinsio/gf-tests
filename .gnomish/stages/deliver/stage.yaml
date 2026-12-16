@@ -5,11 +5,15 @@ inputs:
     producerOutputId: implementation-diff
   - kind: internal
     producerOutputId: archived-change
+  - kind: internal
+    producerOutputId: changelog-entry
 outputs:
   - id: pull-request
+# Haiku: the work is scripted step by step (read the facts, write pr-body.md, gh pr create or
+# edit), two command checks hold it to what GitHub shows, and a sonnet judge reads the text.
 executor:
   type: agent-cli
-  model: sonnet
+  model: haiku
   settings:
     maxTurns: 15
     roundTimeout: 600s

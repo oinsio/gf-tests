@@ -111,21 +111,29 @@ working tree, so delete any `.DS_Store` there first (`gnomish-errors/03-ds-store
 
 ## Pipeline
 
-`.gnomish/pipeline.yaml` runs four stages per task; each one's manifest, instructions and
+`.gnomish/pipeline.yaml` runs five stages per task; each one's manifest, instructions and
 acceptance criteria live in `.gnomish/stages/<stage>/`:
 
 | Stage       | What it hands to the next one                                       |
 |-------------|---------------------------------------------------------------------|
 | `specify`   | one validated OpenSpec change under `openspec/changes/`             |
 | `implement` | the code and Spock specs it calls for, with `./gradlew test` green  |
-| `archive`   | that change archived, its spec deltas folded into `openspec/specs/` — a `command` stage: `openspec archive` run by the factory, no agent |
+| `archive`   | that change archived, its spec deltas folded into `openspec/specs/` |
+| `changelog` | one line in `CHANGELOG.md` for the archived change — a `command` stage, no agent |
 | `deliver`   | the pull request for the task branch, open against `main`           |
 
 `implement` has an arbiter. When its gnome meets a choice the change leaves open, it ends the
-round with a question and concrete options instead of guessing; a `haiku` arbiter picks one under
+round with a question and concrete options instead of guessing; a `sonnet` arbiter picks one under
 the named rules in `.gnomish/stages/implement/decision-rules.md`, and the gnome's next round is
 briefed with the decision. A question no rule settles parks the task for you, with the arbiter's
 analysis. At most three consults per stage (`maxDecisions`).
+
+`changelog` runs no agent and no model: its executor is of type `command`, and the factory runs
+`.gnomish/commands/changelog.sh` from the law directory (`$GNOMISH_LAW_DIR`, the read-only copy of
+`.gnomish/` at the task's base). The script appends a line for every archived change the file does
+not name yet and always exits 0 — a retry could not do better, so a problem is a warning, never a
+stopped task. Its one check, `.gnomish/checks/always-pass.sh`, is a stub: the factory accepts a
+stage with no checks, this project keeps one on every stage.
 
 `deliver` writes no project files. It reads the branch, the repo from
 `tracker.github.repo` and the issue number from `.gnomish-task/task.json`, then opens the

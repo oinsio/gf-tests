@@ -38,7 +38,7 @@ grafted in with `COPY --from`.
 | Gradle 9.7.0, baked under `/opt/gradle-home` | `./gradlew test` is a check of three stages |
 | Node 24 LTS | runs the two CLIs below |
 | `@anthropic-ai/claude-code` | the agent CLI the factory launches, by its plain name |
-| `@fission-ai/openspec` | `openspec validate` in specify and archive, `openspec archive` in the archive command stage |
+| `@fission-ai/openspec` | `openspec validate` and `openspec archive` in the specify and archive stages |
 | `gh` | the deliver stage opens the pull request with it |
 
 Pinned as `--build-arg` defaults in the Dockerfile: `GNOMISH_BASE_TAG`, `NODE_VERSION` (with its
