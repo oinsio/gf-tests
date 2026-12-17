@@ -1,0 +1,36 @@
+purpose: post the task's wall time and tokens per stage and per model, deliver included, as one comment on its pull request, so the reviewer sees what the change cost
+inputs:
+  - kind: source
+  - kind: internal
+    producerOutputId: pull-request
+outputs:
+  - id: usage-report
+# The whole work is .gnomish/commands/usage-report.sh, ported from gnomish-factory's own
+# usage-report stage: it reads the usage the factory wrote into .gnomish-task/state.json of every
+# round commit on the task branch, and creates or edits one marked comment on the open pull
+# request. No gnome counts anything.
+# The comment goes to the pull request, not the issue: the factory reads every plain comment in
+# the issue thread after its last ack as a human's decision, so a report there could be taken
+# for an answer if the task were ever parked again.
+#
+# The factory's own stage still runs the script through a Haiku round, because it was written
+# before the command executor existed. Here it is a command stage: the factory runs it with
+# `sh -c` in the box, with no model, so the report costs nothing. It needs git, jq and gh, which
+# gf-tests-sandbox:3 carries.
+#
+# The stage comes right after deliver, so deliver's rounds are in the report, and before
+# cleanup, so cleanup removes whatever this stage or any earlier one left on the branch.
+executor:
+  type: command
+  command: bash "$GNOMISH_LAW_DIR/commands/usage-report.sh"
+  settings:
+    roundTimeout: 120s
+# The loader requires an instructions file on every stage, a command stage included, though
+# nobody reads it there.
+instructions: stages/usage-report/instructions.md
+verify:
+  # The report is on the pull request. A failed GitHub query exits 126, "cannot verify", an
+  # infrastructure failure that burns no attempt.
+  - type: command
+    command: sh "$GNOMISH_LAW_DIR/checks/usage-report-posted.sh"
+advancement: auto
