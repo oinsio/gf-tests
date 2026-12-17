@@ -23,11 +23,19 @@ public class HelloWorld {
     private static final int TIMESTAMP_LENGTH = 16;
 
     public static void main(String[] args) throws IOException {
+        if (List.of(args).contains("--clear")) {
+            clear(System.out, GREETINGS_FILE);
+            return;
+        }
         if (List.of(args).contains("--stats")) {
             GreetingStats.run(System.out, GREETINGS_FILE);
             return;
         }
         run(greetingFor(args), System.in, System.out, GREETINGS_FILE);
+    }
+
+    static void clear(PrintStream out, Path file) throws IOException {
+        GreetingClear.run(out, file);
     }
 
     static String greetingFor(String[] args) {
