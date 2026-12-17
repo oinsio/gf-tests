@@ -10,6 +10,7 @@
 #   - JDK 25 (build.gradle's toolchain and gradle/gradle-daemon-jvm.properties both pin it);
 #   - Node, the agent CLI and the OpenSpec CLI;
 #   - `gh` for the deliver stage;
+#   - `jq` for the usage-report stage, which reads the factory's state.json;
 #   - the Gradle distribution the wrapper asks for, baked so no box ever downloads it.
 #
 # The base's proxy names the egress guard, which exists only on a box's task network, so a
@@ -47,6 +48,18 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
  && tar -xzf /tmp/gh.tar.gz -C /tmp \
  && install -m 0755 "/tmp/gh_${GH_VERSION}_linux_${TARGETARCH}/bin/gh" /usr/local/bin/gh
 
+# `jq` from its pinned release binary, checked against the sums the same release publishes;
+# Ubuntu's apt package would pull shared libraries the final stage does not carry.
+FROM ubuntu:24.04 AS jq
+ARG TARGETARCH
+ARG JQ_VERSION=1.8.1
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
+ && base="https://github.com/jqlang/jq/releases/download/jq-${JQ_VERSION}" \
+ && curl -fsSL -o "/tmp/jq-linux-${TARGETARCH}" "${base}/jq-linux-${TARGETARCH}" \
+ && curl -fsSL -o /tmp/sha256sum.txt "${base}/sha256sum.txt" \
+ && (cd /tmp && grep " jq-linux-${TARGETARCH}\$" sha256sum.txt | sha256sum -c -) \
+ && install -m 0755 "/tmp/jq-linux-${TARGETARCH}" /usr/local/bin/jq
+
 # The Gradle distribution, laid out exactly where the wrapper looks for it:
 # <GRADLE_USER_HOME>/wrapper/dists/<zip name without .zip>/<hash>/ plus a `<zip name>.ok`
 # marker, where <hash> is Gradle's PathAssembler digest (MD5 of the URL, base 36). The URL
@@ -67,6 +80,7 @@ USER root
 COPY --from=jdk /opt/java/openjdk /opt/java/openjdk
 COPY --from=node /opt/node /opt/node
 COPY --from=gh /usr/local/bin/gh /usr/local/bin/gh
+COPY --from=jq /usr/local/bin/jq /usr/local/bin/jq
 COPY --from=gradle --chown=gnome:gnome /opt/gradle-home /opt/gradle-home
 ENV JAVA_HOME=/opt/java/openjdk \
     PATH=/opt/java/openjdk/bin:/opt/node/bin:${PATH} \

@@ -2,7 +2,7 @@
 # Builds this project's sandbox image — the one factory.sandbox.image names when
 # the gnomes run under the container binding.
 #
-#   ./docker/sandbox/build.sh                 # build gf-tests-sandbox:1
+#   ./docker/sandbox/build.sh                 # build gf-tests-sandbox:3
 #   ./docker/sandbox/build.sh my-tag:2        # build under another tag
 #   ./docker/sandbox/build.sh --no-verify     # skip the offline smoke test
 #
@@ -22,7 +22,7 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 project_dir="$(cd "$here/../.." && pwd)"
 
-tag="gf-tests-sandbox:2"
+tag="gf-tests-sandbox:3"
 verify=1
 for arg in "$@"; do
     case "$arg" in
@@ -61,7 +61,7 @@ if (( verify )); then
         -v "$project_dir:/verify:ro" -w /verify \
         "$tag" sh -c '
             set -e
-            for tool in git curl gh openspec claude java; do
+            for tool in git curl gh jq openspec claude java; do
                 command -v "$tool" >/dev/null || { echo "MISSING: $tool"; exit 1; }
             done
             [ "$(id -un)" = gnome ] && [ "$(id -u)" = 1000 ] || { echo "not running as gnome/1000"; exit 1; }
@@ -70,6 +70,7 @@ if (( verify )); then
             [ ! -w /etc/gnomish ] || { echo "/etc/gnomish is gnome-writable"; exit 1; }
             java -version 2>&1 | grep -m1 version
             gh --version | head -1
+            jq --version
             openspec --version
             # HOME is read-only here (the clone is mounted :ro), so point the
             # wrapper at a scratch project dir; the distribution lookup is what

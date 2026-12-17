@@ -8,7 +8,7 @@ ignores the binding and runs on the host; see `gnomish-errors/04-in-place-ignore
 The template of that file is [`project.yaml.example`](project.yaml.example).
 
 ```bash
-./docker/sandbox/build.sh              # build gf-tests-sandbox:2 and verify it
+./docker/sandbox/build.sh              # build gf-tests-sandbox:3 and verify it
 ./docker/sandbox/build.sh --no-verify  # build only
 ./docker/sandbox/build.sh my-tag:3     # another tag
 ```
@@ -39,7 +39,8 @@ grafted in with `COPY --from`.
 | Node 24 LTS | runs the two CLIs below |
 | `@anthropic-ai/claude-code` | the agent CLI the factory launches, by its plain name |
 | `@fission-ai/openspec` | `openspec validate` and `openspec archive` in the specify and archive stages |
-| `gh` | the deliver stage opens the pull request with it |
+| `gh` | the deliver stage opens the pull request with it; the usage-report stage comments on it |
+| `jq` | the usage-report stage reads the factory's `.gnomish-task/state.json` with it |
 
 Pinned as `--build-arg` defaults in the Dockerfile: `GNOMISH_BASE_TAG`, `NODE_VERSION` (with its
 two SHA-256 sums), `GH_VERSION`, `OPENSPEC_PACKAGE`. Bump the one you mean and rebuild.

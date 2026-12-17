@@ -16,7 +16,7 @@ factory:
     default: container
   sandbox:
     # Built by docker/sandbox/build.sh, FROM ghcr.io/oinsio/gnomish-sandbox-base.
-    image: gf-tests-sandbox:2
+    image: gf-tests-sandbox:3
     env-passthrough:
       # `gh` in the deliver stage (its round and its command checks). ./gnomish exports it
       # from secrets/GH_TOKEN, or reuses the tracker token without one.

@@ -111,7 +111,7 @@ working tree, so delete any `.DS_Store` there first (`gnomish-errors/03-ds-store
 
 ## Pipeline
 
-`.gnomish/pipeline.yaml` runs six stages per task; each one's manifest, instructions and
+`.gnomish/pipeline.yaml` runs seven stages per task; each one's manifest, instructions and
 acceptance criteria live in `.gnomish/stages/<stage>/`:
 
 | Stage       | What it hands to the next one                                       |
@@ -121,6 +121,7 @@ acceptance criteria live in `.gnomish/stages/<stage>/`:
 | `archive`   | that change archived, its spec deltas folded into `openspec/specs/` |
 | `changelog` | one line in `CHANGELOG.md` for the archived change — a `command` stage, no agent |
 | `deliver`   | the pull request for the task branch, open against `main`           |
+| `usage-report` | one comment on the pull request with the task's time and tokens per stage, role and model — a `command` stage, no agent |
 | `cleanup`   | the task branch without the working files listed in `.gnomish/cleanup-paths` — a `command` stage, no agent |
 
 `specify` and `implement` have an arbiter. When a gnome meets a choice its input leaves open, it
@@ -157,13 +158,27 @@ exports `GH_TOKEN` from the project's `secrets/GH_TOKEN`, falling back to
 tracker's rights — it can write issues and labels as you. The tracker token itself needs
 Issues: write (and Pull requests: write); without it the factory cannot claim a task.
 
-`cleanup` runs after `deliver` and, like `changelog`, has no agent: the factory runs
+`cleanup` runs last, after `deliver` and `usage-report`, and, like `changelog`, has no agent: the factory runs
 `.gnomish/commands/cleanup.sh`, which deletes every path `.gnomish/cleanup-paths` lists — the
 files earlier stages need only for their own work. The factory pushes the commit to the same
 branch, so the open pull request loses them at once, and merging it brings none of them into
 `main`. Its check, `.gnomish/checks/cleanup-done.sh`, is a real one: it fails while a listed file
 is still on the branch. The factory's own `.gnomish-task/` files are not on the list — the factory
 removes them itself in its `gnomish: cleanup` commit when the task completes.
+
+`usage-report` runs right after `deliver`, so deliver's rounds are in the report, and before
+`cleanup`, so `cleanup` removes whatever the branch still carries. The factory runs
+`.gnomish/commands/usage-report.sh` with no agent: it reads `.gnomish-task/state.json` of every
+`gnomish: round` commit on the branch and creates or edits one comment, marked
+`<!-- gnomish:usage-report -->`, on the open pull request — elapsed, agent and checks time, a
+table per stage, the tokens per model, and the tokens per stage, role and model. The script is
+gnomish-factory's own `usage-report` script, ported to the state layout of factory 0.2.0 (one
+`attempts[].usage` entry per participant in place of `executorUsage` and `judgeUsage`) and given
+the arbiter as a role of its own; it needs git, `jq` and `gh`, which `gf-tests-sandbox:3`
+carries. `.gnomish/commands/usage-report.sh --print` on a task branch renders the report without
+posting it. Its check, `.gnomish/checks/usage-report-posted.sh`, fails while the pull request has
+no such comment. Since 0.2.0 the factory also posts the task's usage in its finish comment on the
+issue, so the two can be compared.
 
 Pipeline law freezes at the base of a task's branch, so a law change applies to tasks branched
 after it reaches `main` — anything already in flight finishes on the pipeline it started with.
