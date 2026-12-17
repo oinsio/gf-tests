@@ -1,4 +1,4 @@
-purpose: post the task's wall time and tokens per stage and per model, deliver included, as one comment on its pull request, so the reviewer sees what the change cost
+purpose: post the task's wall time, tokens and cost per stage and per model, every other stage included, as one comment on its pull request, so the reviewer sees what the change cost
 inputs:
   - kind: source
   - kind: internal
@@ -18,8 +18,8 @@ outputs:
 # `sh -c` in the box, with no model, so the report costs nothing. It needs git, jq and gh, which
 # gf-tests-sandbox:3 carries.
 #
-# The stage comes right after deliver, so deliver's rounds are in the report, and before
-# cleanup, so cleanup removes whatever this stage or any earlier one left on the branch.
+# The stage is last, after cleanup, so every other stage's rounds are in the report. It leaves no
+# file on the branch, so nothing after it has to clean up.
 executor:
   type: command
   command: bash "$GNOMISH_LAW_DIR/commands/usage-report.sh"

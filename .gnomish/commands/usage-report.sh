@@ -7,11 +7,14 @@
 # carries a marker line), so a retried round never posts twice.
 #
 # Ported from gnomish-factory's .gnomish/stages/usage-report/report.sh. The report reads the
-# same; what changed is the state it reads and one role:
+# same; what changed is the state it reads, one role and the cost:
 #   - it reads the layout of gnomish-factory 0.2.0: attempts[].usage, one entry per participant
 #     with its role (transform, verdict, decision), executor, wallMillis and byModel;
 #   - the arbiter (role decision) did not exist when that script was written: its tokens are
-#     counted and shown as a role of their own.
+#     counted and shown as a role of their own;
+#   - byModel carries the factory's price of each participant's tokens (costUsd), so every table
+#     shows the cost in dollars. Tokens without a price are counted and named as unpriced, the
+#     cost then shown as a lower bound, in the words the factory's finish comment uses.
 #
 # Usage, from the task's working copy:
 #   .gnomish/commands/usage-report.sh            render and post
@@ -73,8 +76,10 @@ printf '%s\n' "$rows_json" | jq -r --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
     | if $s >= 3600 then "\($s / 3600 | floor) h \(($s % 3600) / 60 | floor) min"
       elif $s >= 60 then "\($s / 60 | floor) min \($s % 60) s"
       else "\($s) s" end;
-  def num: if . >= 1000000 then "\(. / 100000 | floor / 10)M"
-    elif . >= 1000 then "\(. / 100 | floor / 10)k"
+  # Figures rounded half up to a tenth of the unit, as the finish comment rounds them.
+  def tenths($unit): (. / ($unit / 10) + 0.5 | floor) as $t | "\($t / 10 | floor).\($t % 10)";
+  def num: if . >= 1000000 then "\(tenths(1000000))M"
+    elif . >= 1000 then "\(tenths(1000))k"
     else tostring end;
   def cell: tostring | gsub("[|\r\n]"; " ");
   def add_tokens($a; $b): reduce (($a | keys_unsorted) + ($b | keys_unsorted) | unique)[] as $k
@@ -82,13 +87,26 @@ printf '%s\n' "$rows_json" | jq -r --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
       input: (($a[$k].input // 0) + ($b[$k].input // 0)),
       output: (($a[$k].output // 0) + ($b[$k].output // 0)),
       cacheCreation: (($a[$k].cacheCreation // 0) + ($b[$k].cacheCreation // 0)),
-      cacheRead: (($a[$k].cacheRead // 0) + ($b[$k].cacheRead // 0))});
+      cacheRead: (($a[$k].cacheRead // 0) + ($b[$k].cacheRead // 0)),
+      cost: (($a[$k].cost // 0) + ($b[$k].cost // 0)),
+      unpriced: (($a[$k].unpriced // 0) + ($b[$k].unpriced // 0))});
+  # The byModel of one participant as the report counts it: the price of the factory as cost, and the
+  # tokens of an entry the factory could not price as unpriced.
+  def priced_models: map_values(. + {
+      cost: (.costUsd // 0),
+      unpriced: (if .costUsd == null then (.input // 0) + (.output // 0) + (.cacheCreation // 0) + (.cacheRead // 0) else 0 end)});
   # The report names the roles as the factory script did - executor, judge - plus the arbiter.
   def role_name: {transform: "executor", verdict: "judge", decision: "arbiter"}[.] // .;
-  def role_tokens($role): reduce (.usage[] | select(.role == $role) | .byModel // {}) as $m
+  def role_tokens($role): reduce (.usage[] | select(.role == $role) | .byModel // {} | priced_models) as $m
     ({}; add_tokens(.; $m));
-  def row_tokens: reduce (.usage[] | .byModel // {}) as $m ({}; add_tokens(.; $m));
+  def row_tokens: reduce (.usage[] | .byModel // {} | priced_models) as $m ({}; add_tokens(.; $m));
   def tokens_total: [.[] | .input + .output + .cacheCreation + .cacheRead] | add // 0;
+  # Dollars as the factory prints them: 2 decimals from $1 up, 4 below, rounded half up.
+  def fixed($n): (pow(10; $n)) as $f | ((. * $f) + 0.5 | floor) as $i
+    | "\($i / $f | floor).\(($i % $f) | tostring | ("0" * ($n - length)) + .)";
+  def usd: if . >= 1 then fixed(2) else fixed(4) end | "$" + .;
+  def cost_cell: ([.[].cost] | add // 0) as $c | ([.[].unpriced] | add // 0) as $u
+    | if $u > 0 then "at least \($c | usd); cost incomplete: \($u | num) tokens unpriced" else ($c | usd) end;
 
   .rows as $rows
   | ($rows | map(.stage) | reduce .[] as $s ([]; if index([$s]) then . else . + [$s] end)) as $stages
@@ -111,31 +129,34 @@ printf '%s\n' "$rows_json" | jq -r --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
     "",
     "Elapsed from the first round to delivery: \($elapsed * 1000 | dur), time parked for a human included; agent time \($per | map(.agent) | add | dur), verification time \($per | map(.checks) | add | dur).",
     "",
+    "Rounds \($per | map(.rounds) | add), tokens \($total | tokens_total | num), cost \($total | cost_cell).",
+    "",
     "### Time and tokens per stage",
     "",
-    "One row per pipeline stage, in run order. Agent time is the executor'\''s wall time, checks time is the verification commands, tokens are the executor'\''s, the judges'\'' and the arbiter'\''s together.",
+    "One row per pipeline stage, in run order. Agent time is the executor'\''s wall time, checks time is the verification commands, tokens and cost are the executor'\''s, the judges'\'' and the arbiter'\''s together.",
     "",
-    "| Stage | Rounds | Agent time | Checks time | Tokens |",
-    "|-------|-------:|-----------:|------------:|-------:|",
-    ($per[] | "| \(.stage | cell) | \(.rounds) | \(.agent | dur) | \(.checks | dur) | \(.tokens | tokens_total | num) |"),
+    "| Stage | Rounds | Agent time | Checks time | Tokens | Cost |",
+    "|-------|-------:|-----------:|------------:|-------:|-----:|",
+    ($per[] | "| \(.stage | cell) | \(.rounds) | \(.agent | dur) | \(.checks | dur) | \(.tokens | tokens_total | num) | \(.tokens | cost_cell) |"),
+    "| **Total** | \($per | map(.rounds) | add) | \($per | map(.agent) | add | dur) | \($per | map(.checks) | add | dur) | \($total | tokens_total | num) | \($total | cost_cell) |",
     "",
     "### Token totals per model",
     "",
     "Every stage and role added up: how many tokens the whole task spent on each model.",
     "",
-    "| Model | Input | Output | Cache write | Cache read | Total |",
-    "|-------|------:|-------:|------------:|-----------:|------:|",
-    ($total | to_entries[] | "| \(.key | cell) | \(.value.input | num) | \(.value.output | num) | \(.value.cacheCreation | num) | \(.value.cacheRead | num) | \([.value] | tokens_total | num) |"),
+    "| Model | Input | Output | Cache write | Cache read | Total | Cost |",
+    "|-------|------:|-------:|------------:|-----------:|------:|-----:|",
+    ($total | to_entries[] | "| \(.key | cell) | \(.value.input | num) | \(.value.output | num) | \(.value.cacheCreation | num) | \(.value.cacheRead | num) | \([.value] | tokens_total | num) | \([.value] | cost_cell) |"),
     "",
     "### Token detail per stage, role and model",
     "",
     "The totals above split by stage and by who spent them: the executor, which does the stage'\''s work, the judges, which review it, or the arbiter, which answers a question the executor asked.",
     "",
-    "| Stage | Role | Model | Input | Output | Cache write | Cache read | Total |",
-    "|-------|------|-------|------:|-------:|------------:|-----------:|------:|",
-    ($by_role[] | "| \(.stage | cell) | \(.role) | \(.model | cell) | \(.usage.input | num) | \(.usage.output | num) | \(.usage.cacheCreation | num) | \(.usage.cacheRead | num) | \([.usage] | tokens_total | num) |"),
+    "| Stage | Role | Model | Input | Output | Cache write | Cache read | Total | Cost |",
+    "|-------|------|-------|------:|-------:|------------:|-----------:|------:|-----:|",
+    ($by_role[] | "| \(.stage | cell) | \(.role) | \(.model | cell) | \(.usage.input | num) | \(.usage.output | num) | \(.usage.cacheCreation | num) | \(.usage.cacheRead | num) | \([.usage] | tokens_total | num) | \([.usage] | cost_cell) |"),
     "",
-    "Every stage up to and including deliver is counted; the round posting this report is not.",
+    "Every stage before this one is counted, cleanup included; the round posting this report is not. The cost is the factory'\''s own price of each round'\''s tokens.",
     "",
     "Source: `.gnomish-task/state.json` version \($versions), read from \($rows | length) rounds on the task branch."
 '

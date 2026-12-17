@@ -6,9 +6,9 @@ inputs:
 outputs:
   - id: clean-branch
 # A command stage, like changelog: the factory runs this with `sh -c` over the task working copy,
-# in the box, with no model and no agent. It comes last, after deliver and usage-report, because
-# the deliver stage's checks and judge read pr-body.md from the attempt commit and cleanup must
-# remove whatever any earlier stage left; the factory pushes this stage's
+# in the box, with no model and no agent. It comes after deliver because the deliver stage's
+# checks and judge read pr-body.md from the attempt commit, and before usage-report, which leaves
+# no file on the branch; the factory pushes this stage's
 # commit to the same branch, so the open pull request loses the files right away.
 #
 # The list of files is .gnomish/cleanup-paths. The factory's own .gnomish-task/ files are not on

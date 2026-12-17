@@ -4,5 +4,5 @@ stages:
   - archive
   - changelog
   - deliver
-  - usage-report
   - cleanup
+  - usage-report
